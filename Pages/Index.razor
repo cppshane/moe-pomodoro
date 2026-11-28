@@ -21,7 +21,7 @@
             <img src="https://cdn.shaneduffy.io/moe-pomodoro/reset.webp" />
             <div id="reset-background"></div>
         </div>
-        <p>(╯°□°）╯︵  <a href="https://waifu.im" target="_blank">waifu.im</a></p>
+        <p>(╯°□°）╯︵  <a href="https://waifu.best" target="_blank">waifu.best</a></p>
     </div>
 </div>
 @if (_soundPath != String.Empty) {
@@ -31,7 +31,9 @@
 @code {
     private IJSObjectReference jsModule;
 
-    private static readonly string PicEndpoint = "https://api.waifu.im/images?is_nsfw=false";
+    // api.waifu.im was removed when waifu.im shut down (NXDOMAIN as of 2026-10-24).
+    // api.waifu.best keeps the same /images query and { items: [{ url }] } payload.
+    private static readonly string PicEndpoint = "https://api.waifu.best/images?is_nsfw=false";
     private static readonly string MoshiSound = "https://cdn.shaneduffy.io/moe-pomodoro/audio/moshi.mp3";
 
     private static readonly TimeSpan WorkTimeSpan = TimeSpan.FromMinutes(25);
@@ -101,28 +103,33 @@
     }
      
     private async void RotateImage() {
-        var dimensions = await jsModule.InvokeAsync<WindowDimensions>("getWindowSize");
-        var useLandscape = dimensions.Width / dimensions.Height > 1.2;
+        try {
+            var dimensions = await jsModule.InvokeAsync<WindowDimensions>("getWindowSize");
+            var useLandscape = dimensions.Width / dimensions.Height > 1.2;
 
-        var requestResult = await client.GetAsync($"{PicEndpoint}&orientation={(useLandscape ? "LANDSCAPE" : "PORTRAIT")}");
-        var content = await requestResult.Content.ReadAsStringAsync();
-        var imageUrl = (JsonConvert.DeserializeObject<dynamic>(content))?.items[0].url ?? String.Empty;
+            var requestResult = await client.GetAsync($"{PicEndpoint}&orientation={(useLandscape ? "LANDSCAPE" : "PORTRAIT")}");
+            requestResult.EnsureSuccessStatusCode();
+            var content = await requestResult.Content.ReadAsStringAsync();
+            var imageUrl = (JsonConvert.DeserializeObject<dynamic>(content))?.items[0].url ?? String.Empty;
 
-        if (_showBackground1) {
-            _backgroundImage2 = String.Empty;
-            _backgroundZ1 = "89";
-            _backgroundZ2 = "90";
-            _backgroundImage2 = imageUrl;
-        } else {
-            _backgroundImage1 = String.Empty;
-            _backgroundZ1 = "90";
-            _backgroundZ2 = "89";
-            _backgroundImage1 = imageUrl;
+            if (_showBackground1) {
+                _backgroundImage2 = String.Empty;
+                _backgroundZ1 = "89";
+                _backgroundZ2 = "90";
+                _backgroundImage2 = imageUrl;
+            } else {
+                _backgroundImage1 = String.Empty;
+                _backgroundZ1 = "90";
+                _backgroundZ2 = "89";
+                _backgroundImage1 = imageUrl;
+            }
+
+            _showBackground1 = !_showBackground1;
+
+            StateHasChanged();
+        } catch (Exception) {
+            // Background art is best-effort. Leave the current image and keep the timer running.
         }
-
-        _showBackground1 = !_showBackground1;
-
-        StateHasChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender) {
